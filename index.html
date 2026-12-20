@@ -11,14 +11,14 @@
     main{width:min(100%,520px);padding:32px;border:1px solid #26334b;border-radius:22px;background:#111a2b;box-shadow:0 24px 80px #0006;text-align:center}
     .mark{width:46px;height:46px;margin:0 auto 18px;border-radius:15px;background:linear-gradient(135deg,#7660ff,#4c35d9);box-shadow:0 8px 25px #6046ff55}
     h1{font-size:20px;margin:0 0 10px}p{margin:0;color:#9aa9c1;line-height:1.7}.spin{width:24px;height:24px;margin:22px auto 0;border:3px solid #39455b;border-top-color:#9284ff;border-radius:50%;animation:spin .8s linear infinite}
-    @keyframes spin{to{transform:rotate(360deg)}}.error{color:#ffb4c0}
+    @keyframes spin{to{transform:rotate(360deg)}}.error{color:#ffb4c0}.retry{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin-top:20px;padding:0 18px;border:0;border-radius:12px;background:#5746e8;color:white;font:600 15px system-ui,sans-serif;cursor:pointer}.retry:focus-visible{outline:3px solid #aaa0ff;outline-offset:3px}
   </style>
 </head>
 <body>
   <main id="loader" aria-live="polite">
     <div class="mark" aria-hidden="true"></div>
     <h1>匿名樹洞</h1>
-    <p>正在確認網站並從雲端載入…</p>
+    <p id="loaderMessage">正在確認網站並從雲端載入…</p>
     <div class="spin" aria-hidden="true"></div>
   </main>
   <script>
@@ -26,14 +26,16 @@
     const proxyUrl = "https://script.google.com/macros/s/AKfycbxyLnTe_w6mj5OgPcXQhuBDnQx2kIxZzUOZUF1zQ-rVN40obLftPoqBZW_ADng0kCBG3Q/exec";
     const requestedWebsiteName = new URL(location.pathname, location.origin).href;
     let timeoutId;
+    let callbackReceived = false;
 
     function showError(title, detail) {
       clearTimeout(timeoutId);
       document.title = title;
-      document.getElementById("loader").innerHTML = `<div class="mark" aria-hidden="true"></div><h1>${title}</h1><p class="error">${detail}</p>`;
+      document.getElementById("loader").innerHTML = `<div class="mark" aria-hidden="true"></div><h1>${title}</h1><p class="error">${detail}</p><button class="retry" type="button" onclick="location.reload()">重新載入</button>`;
     }
 
     window.__driveSiteCallback = (result) => {
+      callbackReceived = true;
       clearTimeout(timeoutId);
       if (result?.status === 404) {
         showError("404｜找不到此網站", "Drive 設定中的網站名稱與目前網址不符。");
@@ -53,8 +55,12 @@
     request.searchParams.set("callback", "__driveSiteCallback");
     const script = document.createElement("script");
     script.src = request.href;
-    script.onerror = () => showError("網站暫時無法載入", "Apps Script 代理無法連線，請確認部署網址與公開存取設定。");
-    timeoutId = setTimeout(() => showError("載入逾時", "雲端讀取超過 10 秒，請稍後重新整理。"), 10000);
+    script.async = true;
+    script.onerror = () => showError("網站暫時無法載入", "Apps Script 代理連線失敗。請確認網頁應用程式已部署為可由任何人存取，並確認網址以 /exec 結尾。");
+    script.onload = () => setTimeout(() => {
+      if (!callbackReceived) showError("雲端回應格式錯誤", "Apps Script 有回應，但沒有回傳網站資料。請在 Apps Script 重新部署新版本，並確認部署存取權為「任何人」。");
+    }, 1200);
+    timeoutId = setTimeout(() => showError("載入逾時", "雲端讀取超過 20 秒。請確認 Apps Script 部署可公開存取，再重新載入。"), 20000);
     document.head.appendChild(script);
   </script>
 </body>
